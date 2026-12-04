@@ -36,7 +36,11 @@ GoRouter buildRouter() => GoRouter(
                 path: '/quran',
                 builder: (_, __) => const SurahListScreen(), // 6 Quran reader
                 routes: [
-                  GoRoute(path: ':surah', builder: (_, s) => SurahScreen(surah: int.parse(s.pathParameters['surah']!))),
+                  GoRoute(
+                      path: ':surah',
+                      builder: (_, s) => SurahScreen(
+                          surah: int.parse(s.pathParameters['surah']!),
+                          initialAyah: int.tryParse(s.uri.queryParameters['ayah'] ?? ''))),
                 ],
               ),
             ]),

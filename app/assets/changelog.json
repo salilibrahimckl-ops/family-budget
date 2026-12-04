@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.13.3",
+    "notes": [
+      "The Quran tab is now called Hifz.",
+      "Go to any Ayah: tap the numbers button in a Surah (or type 2:255 from the Surah list) and it jumps straight there.",
+      "Fixed: the speed buttons showed two “1x” and no 2x. Speed (0.5× to 2×) and “Repeat each Ayah” are now separate and labelled, and the speed can also be changed in the Surah reader.",
+      "The “Memorise this Surah” button shrinks while you scroll, so it no longer covers the translation.",
+      "The “Continue reciting” challenge now works: hear the Qari recite an Ayah, then recite the next one from memory."
+    ]
+  },
+  {
     "version": "0.13.2",
     "notes": [
       "AI teacher: about 60% fewer wrong corrections in our tests with 21 reciters, including phone-quality recordings with background noise.",

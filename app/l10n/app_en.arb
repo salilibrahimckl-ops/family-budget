@@ -91,7 +91,7 @@
   "planSavedLocally": "Saved on this phone. Account and sync come in the next update.",
   "startLearning": "Start learning",
   "navToday": "Today",
-  "navQuran": "Quran",
+  "navQuran": "Hifz",
   "navRevise": "Revise",
   "navChallenges": "Challenges",
   "navMe": "Me",
@@ -660,7 +660,7 @@
   "g5p1": "Missing words, complete the Ayah, which Surah?, connect Ayahs and more.",
   "g5p2": "A daily challenge appears once today’s work is done.",
   "g6Title": "Read, listen and understand",
-  "g6Body": "The Quran tab has all 114 Surahs with verified text, recitation, translations and explanations.",
+  "g6Body": "The Hifz tab has all 114 Surahs with verified text, recitation, translations and explanations.",
   "g6p1": "Tap ▶ to hear any Ayah or a whole Surah from 12 reciters.",
   "g6p2": "Open “What does it mean?” under any Ayah for its explanation.",
   "g6p3": "“Memorise this Surah” makes it the next one in your plan.",
@@ -1162,5 +1162,29 @@
   "hearMyVoice": "Hear what you recited here",
   "compareHint": "Tap “You” to hear yourself at this spot, then “Qari” to hear it said correctly.",
   "tooQuietTitle": "Too quiet to hear",
-  "tooQuietHow": "Your voice faded here, so the teacher could not hear it clearly. Recite this part a little louder — keep your voice up to the end of the Ayah."
+  "tooQuietHow": "Your voice faded here, so the teacher could not hear it clearly. Recite this part a little louder — keep your voice up to the end of the Ayah.",
+  "speedLabel": "Speed",
+  "repeatEachLabel": "Repeat each Ayah",
+  "repeatTimesLong": "{n, plural, =1{Once} other{{n} times}}",
+  "@repeatTimesLong": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "goToAyah": "Go to Ayah",
+  "ayahRangeHint": "1–{n}",
+  "@ayahRangeHint": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "goToSurahAyah": "Go to Surah : Ayah",
+  "goToHint": "For example 2:255 or 36",
+  "goLabel": "Go",
+  "chContinuePrompt": "Listen to the Qari, then recite the Ayah that comes next from memory.",
+  "chListenFirst": "Listen"
 }

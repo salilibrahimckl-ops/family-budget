@@ -56,19 +56,63 @@ class AudioOptions extends ConsumerWidget {
     final s = ref.watch(settingsProvider);
     final c = ref.read(settingsProvider.notifier);
     final l = context.l10n;
-    return Wrap(spacing: HSpace.s, runSpacing: HSpace.s, alignment: WrapAlignment.center, children: [
-      for (final sp in const [0.75, 1.0, 1.25])
-        ChoiceChip(
-          label: Text('${sp}x'),
-          selected: s.speed == sp,
-          onSelected: (_) {
-            c.setSpeed(sp);
-            ref.read(audioProvider.notifier).setSpeed(sp);
-          },
-        ),
-      for (final n in const [1, 3, 5, 10])
-        ChoiceChip(label: Text(l.repeatTimes(n)), selected: s.repeatCount == n, onSelected: (_) => c.setRepeat(n)),
+    final t = Theme.of(context).textTheme;
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      Text(l.speedLabel, style: t.labelLarge),
+      const SizedBox(height: HSpace.xs),
+      Wrap(spacing: HSpace.s, runSpacing: HSpace.s, alignment: WrapAlignment.center, children: [
+        for (final sp in speedChoices)
+          ChoiceChip(
+            label: Text(speedText(sp)),
+            selected: (s.speed - sp).abs() < 0.01,
+            onSelected: (_) {
+              c.setSpeed(sp);
+              ref.read(audioProvider.notifier).setSpeed(sp);
+            },
+          ),
+      ]),
+      const SizedBox(height: HSpace.m),
+      Text(l.repeatEachLabel, style: t.labelLarge),
+      const SizedBox(height: HSpace.xs),
+      Wrap(spacing: HSpace.s, runSpacing: HSpace.s, alignment: WrapAlignment.center, children: [
+        for (final n in const [1, 3, 5, 10])
+          ChoiceChip(label: Text(l.repeatTimesLong(n)), selected: s.repeatCount == n, onSelected: (_) => c.setRepeat(n)),
+      ]),
     ]);
+  }
+}
+
+/// Playback speeds offered everywhere.
+const speedChoices = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0];
+
+/// "1×", "0.75×", "2×" — no stray ".0".
+String speedText(double sp) {
+  final v = sp == sp.roundToDouble() ? sp.toInt().toString() : sp.toString();
+  return '$v×';
+}
+
+/// A small speed menu for app bars (the Surah reader).
+class SpeedMenuButton extends ConsumerWidget {
+  const SpeedMenuButton({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(settingsProvider);
+    return PopupMenuButton<double>(
+      tooltip: context.l10n.speedLabel,
+      initialValue: s.speed,
+      onSelected: (sp) {
+        ref.read(settingsProvider.notifier).setSpeed(sp);
+        ref.read(audioProvider.notifier).setSpeed(sp);
+      },
+      itemBuilder: (_) => [
+        for (final sp in speedChoices) CheckedPopupMenuItem(value: sp, checked: (s.speed - sp).abs() < 0.01, child: Text(speedText(sp))),
+      ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: HSpace.s),
+        child: Center(child: Text(speedText(s.speed), style: Theme.of(context).textTheme.titleSmall)),
+      ),
+    );
   }
 }
 

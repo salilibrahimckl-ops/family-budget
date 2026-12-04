@@ -10,6 +10,7 @@ import '../../core/l10n/l10n.dart';
 import '../../core/quran/quran_providers.dart';
 import '../../core/quran/quran_repository.dart';
 import '../../core/widgets/widgets.dart';
+import '../audio/audio_widgets.dart';
 import '../memorisation/progress_controller.dart';
 import '../memorisation/widgets/recall_check.dart';
 
@@ -38,7 +39,7 @@ class ChallengesScreen extends ConsumerWidget {
       (ChallengeKind.connect, l.chConnect, l.chConnectDesc, Icons.link, null),
       (ChallengeKind.recovery, l.chRecovery, l.chRecoveryDesc, Icons.healing, null),
       (ChallengeKind.fullSurah, l.chFullSurah, l.chFullSurahDesc, Icons.menu_book, hasFullSurah ? null : l.chNeedsFullSurah),
-      (ChallengeKind.continueReciting, l.chContinue, l.chContinueDesc, Icons.graphic_eq, l.chNeedsAudio),
+      (ChallengeKind.continueReciting, l.chContinue, l.chContinuePrompt, Icons.graphic_eq, null),
     ];
 
     return Scaffold(
@@ -78,10 +79,11 @@ sealed class _Round {
 }
 
 class _RecallRound extends _Round {
-  const _RecallRound(super.ayah, {this.visible = const {}, this.anchor, this.prompt});
+  const _RecallRound(super.ayah, {this.visible = const {}, this.anchor, this.prompt, this.listen = false});
   final Set<int> visible;
   final VerifiedAyah? anchor; // shown above (connect challenge)
   final String? prompt;
+  final bool listen; // the anchor is heard from the Qari, not shown (continue reciting)
 }
 
 class _ChoiceRound extends _Round {
@@ -118,6 +120,7 @@ class _ChallengeSessionScreenState extends ConsumerState<ChallengeSessionScreen>
         ChallengeKind.randomSurah => AttemptMode.randomSurah,
         ChallengeKind.connect => AttemptMode.connect,
         ChallengeKind.recovery => AttemptMode.recovery,
+        ChallengeKind.continueReciting => AttemptMode.connect,
         _ => AttemptMode.completeAyah,
       };
 
@@ -181,7 +184,14 @@ class _ChallengeSessionScreenState extends ConsumerState<ChallengeSessionScreen>
       case ChallengeKind.daily:
         return [missing(), complete(), random(), connect() ?? complete(), missing()];
       case ChallengeKind.continueReciting:
-        return const [];
+        // Hear a memorised Ayah from the Qari, then recite the one after it.
+        final pairs = mem.where((a) => a.ayah < q.surahInfo(a.surah).ayahCount && (p.records[a.id + 1]?.isMemorised ?? false)).toList()
+          ..shuffle(_rng);
+        if (pairs.isNotEmpty) {
+          return [for (final a in pairs.take(4)) _RecallRound(q.byId(a.id + 1), anchor: a, prompt: l.chContinuePrompt, listen: true)];
+        }
+        // Only single Ayahs memorised so far: hear it, then recite it back.
+        return [for (var k = 0; k < 3; k++) (() { final a = pick(); return _RecallRound(a, anchor: a, prompt: l.chRecoveryPrompt, listen: true); })()];
     }
   }
 
@@ -297,10 +307,19 @@ class _ChallengeSessionScreenState extends ConsumerState<ChallengeSessionScreen>
             ),
           ]);
         }
-      case _RecallRound(:final visible, :final anchor, :final prompt):
+      case _RecallRound(:final visible, :final anchor, :final prompt, :final listen):
         body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text('${s.nameTransliterated} ${a.surah}:${a.ayah}', textAlign: TextAlign.center, style: t.titleMedium),
-          if (anchor != null)
+          if (anchor != null && listen)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: HSpace.s),
+              child: Column(children: [
+                PlayAyahButton(ayahs: [anchor], big: true),
+                const SizedBox(height: HSpace.xs),
+                Text('${l.chListenFirst} · ${anchor.surah}:${anchor.ayah}', style: t.labelLarge),
+              ]),
+            )
+          else if (anchor != null)
             Card(child: Padding(padding: const EdgeInsets.all(HSpace.m), child: QuranText(anchor, size: HQuranSize.min, showNumber: true))),
           const SizedBox(height: HSpace.s),
           RecallCheck(
