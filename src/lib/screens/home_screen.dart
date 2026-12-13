@@ -8,6 +8,7 @@ import 'charts.dart';
 import 'pending_cards.dart';
 import 'budget_screen.dart';
 import 'common.dart';
+import 'duplicates.dart';
 import 'insights_cards.dart';
 import 'reconcile.dart';
 import '../updater.dart';
@@ -187,6 +188,7 @@ class _Body extends StatelessWidget {
             ),
             const SizedBox(height: 12),
           ],
+          DuplicatesCard(repo: repo, txns: txns),
           AlertsCard(budget: budget, txns: txns, month: month),
           const SizedBox(height: 12),
           BalancesCard(repo: repo),

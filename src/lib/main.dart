@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'categories.dart';
@@ -126,19 +128,26 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   Timer? _timer;
   StreamSubscription? _famSub;
   String? _txnMemberFilter;
+  String? _catsSig;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     // Keep categories (incl. ones from Developer options) in sync on both phones.
+    // Only rebuild the whole app when the categories really change — the family
+    // record also changes for small things (gold rate, SMS counters), and
+    // rebuilding everything each time made the iPhone web app run out of memory.
     _famSub = widget.repo.familyStream().listen((snap) {
+      final sig = jsonEncode(snap.data()?['cats'] ?? {}, toEncodable: (o) => o.toString());
+      if (sig == _catsSig) return;
+      _catsSig = sig;
       CatStore.apply(snap.data());
       if (mounted) setState(() {});
     });
     _sync(first: true);
     _checkUpdate();
-    _timer = Timer.periodic(const Duration(minutes: 2), (_) => _sync());
+    _timer = Timer.periodic(Duration(minutes: kIsWeb ? 5 : 2), (_) => _sync());
   }
 
   @override
@@ -212,7 +221,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       SettingsScreen(repo: widget.repo, sms: _sms, onLeft: widget.onLeft),
     ];
     return Scaffold(
-      body: SafeArea(child: IndexedStack(index: _tab, children: pages)),
+      // On the iPhone web app keep only the open tab alive (each tab listens to
+      // the database; five tabs at once used too much memory in Safari).
+      body: SafeArea(child: kIsWeb ? KeyedSubtree(key: ValueKey(_tab), child: pages[_tab]) : IndexedStack(index: _tab, children: pages)),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: (i) => setState(() {

@@ -20,6 +20,7 @@ class Txn {
   final String? note;
   final String? paidFrom; // manual payments: bank account id or 'cash'
   final String? account; // SMS payments: account digits the money left from
+  final String? raw; // the bank SMS, when it came from one
 
   Txn.of({
     required this.amount,
@@ -33,7 +34,8 @@ class Txn {
   })  : payeeKey = payee.toLowerCase(),
         chittiSuggest = false,
         paidFrom = null,
-        account = null;
+        account = null,
+        raw = null;
 
   Txn.fromDoc(DocumentSnapshot<Map<String, dynamic>> d)
       : id = d.id,
@@ -47,8 +49,15 @@ class Txn {
         chittiSuggest = d.data()!['chittiSuggest'] as bool? ?? false,
         note = d.data()!['note'] as String?,
         paidFrom = d.data()!['paidFrom'] as String?,
-        account = d.data()!['account'] as String? ??
-            (d.data()!['raw'] is String ? SmsParser.parseBalance(d.data()!['raw'] as String)?.account : null);
+        raw = d.data()!['raw'] as String?,
+        account = d.data()!['account'] as String? ?? _accountOf(d.id, d.data()!['raw']);
+
+  // Parsing the SMS is slow-ish; remember the answer per payment.
+  static final _acctCache = <String, String?>{};
+  static String? _accountOf(String id, Object? raw) {
+    if (raw is! String) return null;
+    return _acctCache.putIfAbsent(id, () => SmsParser.parseBalance(raw)?.account);
+  }
 }
 
 /// Money moved into Savings / Chitti through the app.
@@ -361,7 +370,9 @@ class Repo {
         ? null
         : p0.ref != null
             ? 'ref_${p0.ref}'
-            : 'sms_${receivedAt.millisecondsSinceEpoch ~/ 60000}_${(p0.amount * 100).round()}';
+            : source == 'iphone'
+                ? 'sms_h${_hash(body)}' // same id whichever phone processes it
+                : 'sms_${receivedAt.millisecondsSinceEpoch ~/ 60000}_${(p0.amount * 100).round()}';
     final manual = p0 == null ? null : await _matchingManual(p0.amount, when0, member, smsId0!);
     try {
       final info = SmsParser.parseBalance(body);
@@ -374,7 +385,7 @@ class Repo {
       if (!(manualPaidFromBank && info?.balance == null)) {
         await updateBalance(body, when: receivedAt, member: member);
       }
-      if (info != null && info.delta > 0) await _addIncomeFromSms(info, receivedAt, member, source, body);
+      if (info != null && info.delta > 0) await _addIncomeFromSms(info, when0, member, source, body);
     } catch (_) {}
     if (manual != null) {
       try {
@@ -391,7 +402,9 @@ class Repo {
     final when = p.date != null && source == 'iphone' ? _withTime(p.date!, receivedAt) : receivedAt;
     final id = p.ref != null
         ? 'ref_${p.ref}'
-        : 'sms_${receivedAt.millisecondsSinceEpoch ~/ 60000}_${(p.amount * 100).round()}';
+        : source == 'iphone'
+            ? 'sms_h${_hash(body)}'
+            : 'sms_${receivedAt.millisecondsSinceEpoch ~/ 60000}_${(p.amount * 100).round()}';
 
     final ref = txns.doc(id);
     if ((await ref.get()).exists) return false;
@@ -595,6 +608,23 @@ class Repo {
   /// Ignored (not deleted) so a later SMS scan doesn't bring it back.
   Future<void> ignore(Txn t) => txns.doc(t.id).update({'category': kIgnored, 'chittiSuggest': false});
 
+  /// Remove the second copy of a payment. Automatic copies are hidden ("not a
+  /// spend") so a re-scan can't bring them back; hand-made ones are deleted.
+  Future<void> removeDuplicate(Txn dup, Txn keep) async {
+    if (keep.category == kUncategorised && dup.category != kUncategorised && dup.category != kIgnored) {
+      await txns.doc(keep.id).update({'category': dup.category});
+    }
+    if (const ['manual', 'quick', 'card', 'adjust'].contains(dup.source)) {
+      await txns.doc(dup.id).delete();
+      // Give the money back to the account only if the bank SMS didn't
+      // already report the real balance.
+      final keptHasBalance = keep.raw != null && SmsParser.parseBalance(keep.raw!)?.balance != null;
+      if (!keptHasBalance) await _adjustSource(dup.paidFrom, dup.amount);
+    } else {
+      await txns.doc(dup.id).update({'category': kIgnored, 'chittiSuggest': false, 'note': 'Duplicate'});
+    }
+  }
+
   Future<void> delete(Txn t) async {
     await txns.doc(t.id).delete();
     await _adjustSource(t.paidFrom, t.amount); // give the money back
@@ -610,8 +640,10 @@ class Repo {
       .map((q) => q.docs.map(IncomeEntry.fromDoc).toList()..sort((a, b) => b.date.compareTo(a.date)));
 
   Future<void> _addIncomeFromSms(BalanceInfo info, DateTime when, String member, String source, String body) async {
-    final id = 'in_${member.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '')}'
-        '_${when.millisecondsSinceEpoch ~/ 60000}_${(info.delta * 100).round()}';
+    final who = member.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+    final id = source == 'iphone'
+        ? 'in_${who}_h${_hash(body)}'
+        : 'in_${who}_${when.millisecondsSinceEpoch ~/ 60000}_${(info.delta * 100).round()}';
     final ref = income.doc(id);
     if ((await ref.get()).exists) return;
     final from = info.payer ?? 'Money in';
@@ -913,7 +945,7 @@ class Repo {
         final x = d.data();
         if (x['smsMatched'] == true) continue;
         final t = Txn.fromDoc(d);
-        if ((t.amount - amount).abs() < 0.01 && t.date.difference(when).inHours.abs() <= 24) return d;
+        if ((t.amount - amount).abs() < 0.01 && t.date.difference(when).inHours.abs() <= 36) return d;
       }
     } catch (_) {}
     return null;
@@ -1163,24 +1195,49 @@ class Repo {
     final tokens = Map<String, dynamic>.from(snap.data()?['inboxTokens'] as Map? ?? {});
     var added = 0;
     for (final e in tokens.entries) {
+      final member = e.value as String;
       final items = await family.collection('inbox').doc(e.key).collection('items').get();
       for (final d in items.docs) {
-        final text = d.data()['text'];
-        if (text is String && text.trim().startsWith('QUICK|')) {
-          if (await _addQuick(text.trim(), e.value as String)) added++;
-        } else if (text is String && text.trim().isNotEmpty) {
-          // Two automations (e.g. "debited" and "A/c") can forward the same SMS.
-          final seen = family.collection('seen').doc('${e.key}_${_hash(text)}');
-          if (!(await seen.get()).exists) {
-            await seen.set({'at': FieldValue.serverTimestamp()});
-            final ok = await ingestSms(text,
-                receivedAt: DateTime.now(), member: e.value as String, source: 'iphone');
+        final raw = d.data()['text'];
+        final text = raw is String ? raw.trim() : '';
+        // Claim the item: whichever phone deletes it first processes it. The
+        // "seen" mark (by content) also drops the same SMS forwarded twice.
+        final seen = text.isEmpty || text.startsWith('QUICK|')
+            ? null
+            : family.collection('seen').doc('${e.key}_${_hash(text)}');
+        bool mine;
+        try {
+          mine = await FirebaseFirestore.instance.runTransaction((tx) async {
+            final cur = await tx.get(d.reference);
+            if (!cur.exists) return false; // the other phone took it
+            if (seen != null && (await tx.get(seen)).exists) {
+              tx.delete(d.reference);
+              return false; // duplicate forward
+            }
+            if (seen != null) tx.set(seen, {'at': FieldValue.serverTimestamp()});
+            tx.delete(d.reference);
+            return true;
+          });
+        } catch (_) {
+          continue; // try again on the next sync
+        }
+        if (!mine || text.isEmpty) continue;
+        try {
+          if (text.startsWith('QUICK|')) {
+            if (await _addQuick(text, member)) added++;
+          } else {
+            final ok = await ingestSms(text, receivedAt: DateTime.now(), member: member, source: 'iphone');
             if (ok) added++;
             final understood = ok || SmsParser.parse(text) != null || SmsParser.parseBalance(text) != null;
-            await _logForward(e.key, e.value as String, text, understood);
+            await _logForward(e.key, member, text, understood);
           }
+        } catch (_) {
+          // Processing failed (e.g. offline): put the SMS back so it is not lost.
+          try {
+            if (seen != null) await seen.delete();
+            await d.reference.set({'text': text});
+          } catch (_) {}
         }
-        await d.reference.delete();
       }
     }
     return added;
