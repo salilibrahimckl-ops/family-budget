@@ -1,0 +1,1 @@
+{ "_readme": "Raise nativeBuild to the CI run number of a build that changes the Android part (plugins, permissions). Older installs then get the new APK through Check for update.", "nativeBuild": 1 }
