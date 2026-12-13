@@ -1,0 +1,49 @@
+start d3 8902 expect 8902
+kiwipete d2 2039 expect 2039
+kiwipete d3 97862 expect 97862
+pos3 d4 43238 expect 43238
+pos4 d3 9467 expect 9467
+ms 8484
+f3 e5 g4 Qh4# { winner: 'b', why: 'Checkmate' }
+AI hard 10 plies Nc3 Nf6 Nf3 d5 d4 e6 Bg5 Nc6 e4 Bb4 1354 ms
+track 52 52
+jumps 0
+0 red start [ 1, 6 ] entry [ 0, 7 ] -> [ 1, 7 ] last [ 5, 7 ]
+1 green start [ 8, 1 ] entry [ 7, 0 ] -> [ 7, 1 ] last [ 7, 5 ]
+2 yellow start [ 13, 8 ] entry [ 14, 7 ] -> [ 13, 7 ] last [ 9, 7 ]
+3 blue start [ 6, 13 ] entry [ 7, 14 ] -> [ 7, 13 ] last [ 7, 9 ]
+games 900 avg rolls 341
+captured [ [ 2, 0 ] ] yellow -1 turn still red true
+
+added 93 packages in 3s
+
+> kalikkalam@1.0.0 build
+> node scripts/build.mjs
+
+www/index.html 83 KB, build 1
+✔ Adding native android project in android in 29.50ms
+✔ add in 29.78ms
+✔ Copying web assets from www to android/app/src/main/assets/public in 1.68ms
+✔ Creating capacitor.config.json in android/app/src/main/assets in 315.62μs
+✔ copy android in 6.10ms
+✔ Updating Android plugins in 410.20μs
+[info] Found 1 Capacitor plugin for android:
+       @capacitor/app@7.1.2
+✔ update android in 12.15ms
+✔ Syncing Gradle in 127.54μs
+[success] android platform added!
+Follow the Developer Workflow guide to get building:
+https://capacitorjs.com/docs/basics/workflow
+✔ Copying web assets from www to android/app/src/main/assets/public in 4.10ms
+✔ Creating capacitor.config.json in android/app/src/main/assets in 698.64μs
+✔ copy android in 9.74ms
+✔ Updating Android plugins in 422.04μs
+[info] Found 1 Capacitor plugin for android:
+       @capacitor/app@7.1.2
+✔ update android in 17.84ms
+[info] Sync finished in 0.037s
+patched android, versionCode 101
+Downloading https://services.gradle.org/distributions/gradle-8.11.1-all.zip
+.....................10%......................20%......................30%......................40%......................50%......................60%......................70%......................80%......................90%......................100%
+Note: Some input files use unchecked or unsafe operations.
+Note: Recompile with -Xlint:unchecked for details.
