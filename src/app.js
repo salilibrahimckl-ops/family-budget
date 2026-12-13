@@ -466,7 +466,7 @@ function updateGame(prev, fresh) {
       const delay = room.anim > Date.now() ? room.anim - Date.now() + 300 : 400;
       setTimeout(() => {
         if (!$('#over')) return;
-        over.innerHTML = `<div class="overcard"><h2>${title}</h2><p>${sub}</p>${isHost() ? '<button class="btn big go" data-a="rematch">Play again</button><button class="btn ghost" data-a="tolobby">Back to room</button>' : '<p class="muted">Waiting for the host…</p>'}<button class="link" data-a="hideover">Look at the board</button></div>`;
+        over.innerHTML = `<div class="overcard"><h2>${title}</h2><p>${sub}</p>${isHost() ? '<button class="btn big go" data-a="rematch">Play again</button>' + (room.local ? '' : '<button class="btn ghost" data-a="tolobby">Back to room</button>') : '<p class="muted">Waiting for the host…</p>'}<button class="link" data-a="hideover">Look at the board</button><button class="link" data-a="leave">${room.local ? 'Home' : 'Leave room'}</button></div>`;
         over.classList.remove('hide');
         if (title.startsWith('You won')) sfx.win();
       }, delay);
